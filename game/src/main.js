@@ -1,5 +1,5 @@
 import { newStory, ITEMS, interact, choose, hint, objective, say } from './story.js';
-import { SCENES } from './scenes.js';
+import { SCENES, hotspotLabel } from './scenes.js';
 import { createRenderer } from './scene-renderer.js';
 import { itemIcon } from './item-icons.js';
 import { createSound } from './sound.js';
@@ -19,7 +19,8 @@ function resize() { $('stage').style.transform = `scale(${Math.min(innerWidth / 
 addEventListener('resize', resize); resize();
 function persist() { try { localStorage.setItem(saveKey, JSON.stringify(story)); } catch { saveAvailable = false; } }
 function describe(spot) {
-  return story.selected && !spot.exit ? `Use ${ITEMS[story.selected].name} on ${spot.label}` : `${spot.verb} ${spot.label}`;
+  const label = hotspotLabel(spot, story);
+  return story.selected && !spot.exit ? `Use ${ITEMS[story.selected].name} on ${label}` : `${spot.verb} ${label}`;
 }
 function perform(id, x = 420) {
   const kind = interact(story, id);
@@ -31,7 +32,7 @@ function renderHotspots() {
   for (const spot of data.spots) {
     const button = document.createElement('button');
     button.className = `spot${spot.exit ? ' exit' : ''}`;
-    button.id = `spot-${spot.id}`; button.setAttribute('aria-label', `${spot.verb} ${spot.label}`);
+    button.id = `spot-${spot.id}`;
     Object.assign(button.style, { left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px` });
     if (spot.exit) button.textContent = spot.label;
     button.addEventListener('click', () => perform(spot.id, spot.x - 60));
@@ -39,7 +40,7 @@ function renderHotspots() {
     button.addEventListener('focus', () => { $('action-line').textContent = describe(spot); });
     $('hotspots').append(button);
     if (!spot.exit) {
-      const label = document.createElement('span'); label.className = 'spot-label'; label.textContent = spot.label;
+      const label = document.createElement('span'); label.className = 'spot-label'; label.id = `label-${spot.id}`;
       label.style.left = `${spot.lx}px`; label.style.top = `${spot.ly}px`; label.setAttribute('aria-hidden', 'true');
       $('hotspots').append(label);
     }
@@ -55,6 +56,10 @@ function select(id) {
 function refresh() {
   if (renderedScene !== story.scene) renderHotspots();
   const data = SCENES[story.scene];
+  for (const spot of data.spots) {
+    $(`spot-${spot.id}`).setAttribute('aria-label', describe(spot));
+    if (!spot.exit) $(`label-${spot.id}`).textContent = hotspotLabel(spot, story);
+  }
   $('location').querySelector('h2').textContent = data.title;
   $('location').querySelector('p').textContent = data.subtitle;
   $('speaker').textContent = story.speaker; $('words').textContent = story.line;
@@ -62,6 +67,8 @@ function refresh() {
   $('stage').classList.toggle('finished', story.ending);
   $('selection').textContent = story.selected ? `${ITEMS[story.selected].name} → choose a destination` : 'Select an object to use it';
   $('action-line').textContent = story.selected ? `Use ${ITEMS[story.selected].name} on…` : objective(story);
+  const active = $('hotspots').querySelector('.spot:hover') || $('hotspots').querySelector('.spot:focus');
+  if (active) $('action-line').textContent = describe(data.spots.find(spot => active.id === `spot-${spot.id}`));
   $('choices').replaceChildren();
   for (const option of story.choices) {
     const button = document.createElement('button'); button.textContent = option.text;

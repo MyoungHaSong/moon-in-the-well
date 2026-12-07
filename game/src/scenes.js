@@ -1,3 +1,14 @@
+// Names reflect the same remembered actions as the paintings and puzzle rules.
+export function hotspotLabel(spot, story) {
+  const f = story.flags;
+  if (spot.id === 'crank' && f.crankOiled) return 'Freed crank';
+  if (spot.id === 'well' && f.moonCaught) return 'Quiet well';
+  if (spot.id === 'lamp' && f.lampSquareLit) return 'Relit street lamp';
+  if (spot.id === 'lantern' && f.wrenLit) return 'Lit lantern';
+  if (spot.id === 'clock' && f.clockWound) return 'Ticking clock';
+  return spot.label;
+}
+
 // Hotspots are visible, keyboard-focusable buttons anchored to the painted objects.
 export const SCENES = {
   square: {

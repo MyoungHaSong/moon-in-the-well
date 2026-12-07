@@ -31,6 +31,12 @@ try {
   const state = () => page.evaluate(() => window.nellStory);
   const click = id => page.locator(`#spot-${id}`).click();
   const use = async (item, target) => { await page.locator(`[data-item="${item}"]`).click(); await click(target); };
+  async function label(id, name, action) {
+    assert.equal(await page.locator(`#label-${id}`).textContent(), name);
+    assert.equal(await page.locator(`#spot-${id}`).getAttribute('aria-label'), action);
+    await page.locator(`#spot-${id}`).hover();
+    assert.equal(await page.locator('#action-line').textContent(), action);
+  }
   async function shot(name) {
     await page.mouse.move(1268, 790); await page.waitForTimeout(650);
     let bytes;
@@ -42,6 +48,8 @@ try {
     console.log(`${name}: ${bytes.length} bytes`);
   }
   assert.deepEqual((await state()).inventory, ['taper', 'oil']);
+  await label('crank', 'Rusty crank', 'Turn Rusty crank');
+  await label('well', 'Moonlit well', 'Look into Moonlit well');
   await click('crank'); assert.match((await state()).line, /empty stomach/);
   await use('oil', 'well'); assert.equal((await state()).inventory.includes('oil'), true);
   await page.keyboard.press('Escape');
@@ -49,21 +57,33 @@ try {
   await click('oda'); await page.locator('[data-choice="bun"]').click();
   await use('bun', 'barnaby'); assert.equal((await state()).flags.barnabyFed, true);
   await use('flame', 'lamp');
+  await label('lamp', 'Relit street lamp', 'Look at Relit street lamp');
   await click('barnaby'); assert.match((await state()).line, /You brought my supper.*I remember/);
   assert.equal((await state()).inventory.length, 2);
   // Walk into the clear foreground without dismissing the conversation.
   // This leaves the crank and both characters' silhouettes unobscured.
   await page.mouse.click(990, 530);
   await shot('01-lamplight-square.jpg');
-  await use('oil', 'crank'); await click('crank'); assert.equal((await state()).flags.keyFound, true);
+  await page.locator('[data-item="oil"]').click();
+  await label('crank', 'Rusty crank', 'Use Lamp oil on Rusty crank');
+  await page.locator('#spot-crank').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#spot-crank').evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.locator('#action-line').textContent(), 'Turn Freed crank');
+  await label('crank', 'Freed crank', 'Turn Freed crank');
+  await click('crank'); assert.equal((await state()).flags.keyFound, true);
   await click('crank'); assert.equal((await state()).inventory.filter(i => i === 'key').length, 1);
   await click('go-harbour'); await click('wren'); assert.match((await state()).line, /eyes need a lantern/);
-  await use('flame', 'lantern'); await click('wren');
+  await use('flame', 'lantern');
+  await label('lantern', 'Lit lantern', 'Look at Lit lantern');
+  await click('wren');
   assert.equal((await state()).flags.netGiven, true); assert.match((await state()).line, /remember small kindnesses/);
   await shot('02-a-kindness-returned.jpg');
   await page.reload(); await page.waitForFunction(() => window.nellStory?.flags.netGiven);
+  await label('lantern', 'Lit lantern', 'Look at Lit lantern');
   await click('wren'); assert.match((await state()).line, /who to thank/);
   await click('go-square');
+  await label('crank', 'Freed crank', 'Turn Freed crank');
   const wellLight = () => page.evaluate(() => {
     const sample = document.createElement('canvas');
     sample.width = sample.height = 1;
@@ -76,12 +96,14 @@ try {
   const trappedLight = await wellLight();
   await use('net', 'well');
   assert.equal((await state()).flags.moonCaught, true);
+  await label('well', 'Quiet well', 'Look into Quiet well');
   await page.waitForTimeout(100);
   assert((await wellLight()) < trappedLight * 0.55, 'the well must dim when the moon is lifted out');
   await click('go-tower'); await use('moon', 'hatch'); assert.equal((await state()).ending, false);
   await page.keyboard.press('Escape'); await click('tamsin'); await page.locator('[data-choice="midnight"]').click();
   await shot('03-the-way-home.jpg');
   await use('key', 'clock'); assert.equal((await state()).flags.clockWound, true);
+  await label('clock', 'Ticking clock', 'Examine Ticking clock');
   await use('moon', 'hatch'); assert.equal((await state()).ending, true);
   await shot('04-tomorrow-at-last.jpg');
   await page.locator('#afterglow').click(); await click('go-square');
@@ -89,6 +111,9 @@ try {
   await page.keyboard.press('j'); assert.equal(await page.locator('#notebook').isVisible(), true);
   await page.locator('#reset').click(); assert.equal((await state()).ending, true);
   await page.locator('#reset').click(); assert.equal((await state()).ending, false);
+  await label('crank', 'Rusty crank', 'Turn Rusty crank');
+  await label('well', 'Moonlit well', 'Look into Moonlit well');
+  await label('lamp', 'Street lamp', 'Look at Street lamp');
   await page.keyboard.press('1'); assert.equal((await state()).selected, 'taper');
   await page.keyboard.press('Escape'); assert.equal((await state()).selected, null);
   await page.keyboard.press('h'); assert.match((await state()).line, /Select the wax taper/);
