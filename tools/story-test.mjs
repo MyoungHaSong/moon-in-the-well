@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newStory, interact, choose, hint, ITEMS } from '../game/src/story.js';
+import { newStory, interact, choose, hint, ITEMS, rememberedKindness } from '../game/src/story.js';
 
 function use(s, item, target) { assert(s.inventory.includes(item), `missing ${item}`); s.selected = item; interact(s, target); }
 function click(s, id) { s.selected = null; interact(s, id); }
@@ -54,4 +54,22 @@ test('all earned items have usable descriptions and an icon', () => {
   const s = newStory(); getFlame(s); getKey(s); getMoon(s);
   for (const id of s.inventory) { assert(ITEMS[id].clue.length > 20); assert(ITEMS[id].icon); }
   assert.equal(new Set(s.inventory).size, s.inventory.length);
+});
+test('memory cues follow the actual speaker and earned kindness, including reload', () => {
+  const s = newStory();
+  for (const person of ['barnaby', 'wren', 'tamsin']) {
+    click(s, person); assert.equal(rememberedKindness(s), '');
+  }
+  getKey(s); click(s, 'barnaby');
+  assert.equal(rememberedKindness(s), 'Remembers: you brought supper');
+  choose(s, 'bucket');
+  assert.equal(rememberedKindness(s), 'Remembers: you brought supper');
+  getFlame(s); click(s, 'go-harbour'); use(s, 'flame', 'lantern'); click(s, 'wren');
+  assert.equal(rememberedKindness(s), 'Remembers: you lit her lantern');
+  const restored = JSON.parse(JSON.stringify(s));
+  assert.equal(rememberedKindness(restored), rememberedKindness(s));
+  click(restored, 'go-tower'); use(restored, 'key', 'clock');
+  assert.equal(rememberedKindness(restored), 'Remembers: you returned her key');
+  hint(restored); assert.equal(rememberedKindness(restored), '');
+  assert.equal(rememberedKindness(newStory()), '');
 });

@@ -1,4 +1,4 @@
-import { newStory, ITEMS, interact, choose, hint, objective, say } from './story.js';
+import { newStory, ITEMS, interact, choose, hint, objective, say, rememberedKindness } from './story.js';
 import { SCENES, hotspotLabel } from './scenes.js';
 import { createRenderer } from './scene-renderer.js';
 import { itemIcon } from './item-icons.js';
@@ -63,6 +63,9 @@ function refresh() {
   $('location').querySelector('h2').textContent = data.title;
   $('location').querySelector('p').textContent = data.subtitle;
   $('speaker').textContent = story.speaker; $('words').textContent = story.line;
+  $('quest-text').textContent = objective(story);
+  $('memory').textContent = rememberedKindness(story);
+  $('memory').hidden = !$('memory').textContent;
   $('stage').classList.toggle('using', Boolean(story.selected));
   $('stage').classList.toggle('finished', story.ending);
   $('selection').textContent = story.selected ? `${ITEMS[story.selected].name} → choose a destination` : 'Select an object to use it';

@@ -16,6 +16,13 @@ export function newStory() {
 export function say(s, speaker, line, choices = []) {
   s.speaker = speaker; s.line = line; s.choices = choices;
 }
+export function rememberedKindness(s) {
+  const who = s.speaker.split(' · ')[0];
+  if (who === 'BARNABY' && s.flags.barnabyFed) return 'Remembers: you brought supper';
+  if (who === 'WREN' && s.flags.wrenLit) return 'Remembers: you lit her lantern';
+  if (who === 'TAMSIN' && s.flags.clockWound) return 'Remembers: you returned her key';
+  return '';
+}
 function note(s, text) { if (!s.notes.includes(text)) s.notes.push(text); }
 function earn(s, flag, text) { if (!s.flags[flag]) { s.flags[flag] = true; s.solved++; note(s, text); } }
 function replace(s, old, item) { s.inventory = s.inventory.filter(i => i !== old); if (item && !s.inventory.includes(item)) s.inventory.push(item); s.selected = null; }
