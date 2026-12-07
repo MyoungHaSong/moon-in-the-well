@@ -42,16 +42,18 @@ try {
     console.log(`${name}: ${bytes.length} bytes`);
   }
   assert.deepEqual((await state()).inventory, ['taper', 'oil']);
-  await shot('01-lamplight-square.jpg');
   await click('crank'); assert.match((await state()).line, /empty stomach/);
   await use('oil', 'well'); assert.equal((await state()).inventory.includes('oil'), true);
   await page.keyboard.press('Escape');
   await use('taper', 'oven'); assert.equal((await state()).flags.flameLit, true);
   await click('oda'); await page.locator('[data-choice="bun"]').click();
   await use('bun', 'barnaby'); assert.equal((await state()).flags.barnabyFed, true);
+  await use('flame', 'lamp');
+  await click('barnaby'); assert.match((await state()).line, /You brought my supper.*I remember/);
+  assert.equal((await state()).inventory.length, 2);
+  await shot('01-lamplight-square.jpg');
   await use('oil', 'crank'); await click('crank'); assert.equal((await state()).flags.keyFound, true);
   await click('crank'); assert.equal((await state()).inventory.filter(i => i === 'key').length, 1);
-  await use('flame', 'lamp');
   await click('go-harbour'); await click('wren'); assert.match((await state()).line, /eyes need a lantern/);
   await use('flame', 'lantern'); await click('wren');
   assert.equal((await state()).flags.netGiven, true); assert.match((await state()).line, /remember small kindnesses/);

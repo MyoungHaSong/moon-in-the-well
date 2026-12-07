@@ -47,7 +47,8 @@ export function talk(s, who) {
     say(s, 'ODA · THE BAKER', s.flags.bunGiven ? 'I saved the last bun for Barnaby. Did he pretend not to be pleased?' : 'No moon, no rising tide. No rising tide, no flour boat. Even bread needs the sky.',
       [{ id: 'bun', text: s.flags.bunGiven ? 'About that bun…' : 'May I take your last bun?' }, { id: 'oven', text: 'Could I borrow a flame?' }]);
   } else if (who === 'barnaby') {
-    say(s, 'BARNABY · WELL-KEEPER', s.flags.barnabyFed ? 'Currants! Oda remembered. The crank is yours, Nell. Mind the rust — it bites.' : 'Nobody touches this crank on an empty stomach. Mine, I mean. Been here since supper.',
+    const thanks = s.flags.crankOiled ? 'You brought my supper, Nell. I remember. Take what you need from the well.' : 'You brought my supper, Nell. I remember. The crank is yours — a drop of oil will free it.';
+    say(s, 'BARNABY · WELL-KEEPER', s.flags.barnabyFed ? thanks : 'Nobody touches this crank on an empty stomach. Mine, I mean. Been here since supper.',
       [{ id: 'moonstory', text: 'How did the moon fall?' }, { id: 'bucket', text: 'What is in the bucket?' }]);
   } else if (who === 'wren') {
     if (s.flags.wrenLit && !s.flags.netGiven) {

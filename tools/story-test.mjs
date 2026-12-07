@@ -38,6 +38,18 @@ test('hints handle a nonlinear solve and do not alter puzzle state', () => {
   const inventory = [...s.inventory], flags = { ...s.flags };
   hint(s); assert.match(s.line, /Oda/); assert.deepEqual(s.inventory, inventory); assert.deepEqual(s.flags, flags);
 });
+test('Barnaby remembers the delivered supper across visits and saved state', () => {
+  const s = newStory(); click(s, 'barnaby'); assert.match(s.line, /empty stomach/);
+  click(s, 'oda'); choose(s, 'bun'); use(s, 'bun', 'barnaby');
+  click(s, 'go-harbour'); click(s, 'go-square'); click(s, 'barnaby');
+  assert.match(s.line, /You brought my supper.*I remember/);
+  assert.match(s.line, /oil will free it/);
+  const restored = JSON.parse(JSON.stringify(s));
+  use(restored, 'oil', 'crank'); click(restored, 'barnaby');
+  assert.match(restored.line, /You brought my supper.*I remember/);
+  assert.doesNotMatch(restored.line, /oil will free it/);
+  assert.equal(restored.inventory.includes('bun'), false);
+});
 test('all earned items have usable descriptions and an icon', () => {
   const s = newStory(); getFlame(s); getKey(s); getMoon(s);
   for (const id of s.inventory) { assert(ITEMS[id].clue.length > 20); assert(ITEMS[id].icon); }
