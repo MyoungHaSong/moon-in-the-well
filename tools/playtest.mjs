@@ -60,8 +60,21 @@ try {
   await shot('02-a-kindness-returned.jpg');
   await page.reload(); await page.waitForFunction(() => window.nellStory?.flags.netGiven);
   await click('wren'); assert.match((await state()).line, /who to thank/);
-  await click('go-square'); await use('net', 'well');
+  await click('go-square');
+  const wellLight = () => page.evaluate(() => {
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = 1;
+    const ctx = sample.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(document.getElementById('painting'), 640, 470, 1, 1, 0, 0, 1, 1);
+    const pixel = ctx.getImageData(0, 0, 1, 1).data;
+    return pixel[0] + pixel[1] + pixel[2];
+  });
+  await page.waitForTimeout(100);
+  const trappedLight = await wellLight();
+  await use('net', 'well');
   assert.equal((await state()).flags.moonCaught, true);
+  await page.waitForTimeout(100);
+  assert((await wellLight()) < trappedLight * 0.55, 'the well must dim when the moon is lifted out');
   await click('go-tower'); await use('moon', 'hatch'); assert.equal((await state()).ending, false);
   await page.keyboard.press('Escape'); await click('tamsin'); await page.locator('[data-choice="midnight"]').click();
   await shot('03-the-way-home.jpg');

@@ -347,8 +347,34 @@ function paintLampPost(ctx) {
 /** What moves in the square: the moonlight pouring from the well, the oven flicker, the lamp flame, the crank. */
 export function drawSquareLive(ctx, flags, time, crankTurn) {
   const { x, rimY } = WELL;
-  if (!flags.moonCaught) {
+  if (flags.moonCaught) {
+    // The painted layer holds the trapped moon's bright water. Cover it when
+    // Nell lifts the moon out, so the rescued light really leaves the well.
+    ctx.save();
+    const water = ctx.createLinearGradient(0, rimY - 15, 0, rimY + 15);
+    water.addColorStop(0, '#111c37');
+    water.addColorStop(1, '#354764');
+    ctx.fillStyle = water;
+    ctx.beginPath();
+    ctx.ellipse(x, rimY, WELL.half - 12, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(174,200,225,0.28)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(x + 12, rimY + 2, 20 + i * 22 + Math.sin(time) * 2, 2 + i * 3, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
     const pulse = 0.8 + Math.sin(time * 1.7) * 0.2;
+    // A low pool of silver on the cobbles anchors the upward shafts of light.
+    ctx.save();
+    ctx.translate(x, WELL.baseY + 12);
+    ctx.scale(1, 0.22);
+    glow(ctx, 0, 0, 220, '#9ab9e8', 0.22 * pulse);
+    ctx.restore();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 7; i += 1) {
