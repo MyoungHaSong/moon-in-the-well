@@ -60,8 +60,8 @@ function refresh() {
     $(`spot-${spot.id}`).setAttribute('aria-label', describe(spot));
     if (!spot.exit) $(`label-${spot.id}`).textContent = hotspotLabel(spot, story);
   }
-  $('location').querySelector('h2').textContent = data.title;
-  $('location').querySelector('p').textContent = data.subtitle;
+  $('location').querySelector('h2').textContent = story.ending ? data.afterTitle : data.title;
+  $('location').querySelector('p').textContent = story.ending ? data.afterSubtitle : data.subtitle;
   $('speaker').textContent = story.speaker; $('words').textContent = story.line;
   $('quest-text').textContent = objective(story);
   $('memory').textContent = rememberedKindness(story);
@@ -69,7 +69,7 @@ function refresh() {
   $('stage').classList.toggle('using', Boolean(story.selected));
   $('stage').classList.toggle('finished', story.ending);
   $('selection').textContent = story.selected ? `${ITEMS[story.selected].name} → choose a destination` : 'Select an object to use it';
-  $('action-line').textContent = story.selected ? `Use ${ITEMS[story.selected].name} on…` : objective(story);
+  $('action-line').textContent = story.selected ? `Use ${ITEMS[story.selected].name} on…` : 'Click a label to explore';
   const active = $('hotspots').querySelector('.spot:hover') || $('hotspots').querySelector('.spot:focus');
   if (active) $('action-line').textContent = describe(data.spots.find(spot => active.id === `spot-${spot.id}`));
   $('choices').replaceChildren();

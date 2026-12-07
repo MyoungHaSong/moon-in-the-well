@@ -36,6 +36,10 @@ export function objective(s) {
   return 'Bring light to Wren at the harbour.';
 }
 export function hint(s) {
+  if (s.ending) {
+    say(s, 'A SMALL NUDGE', 'The moon is home. Nothing left to mend tonight — visit your neighbours and see what tomorrow holds.');
+    return;
+  }
   const text = !s.flags.flameLit ? 'Select the wax taper below, then click the glowing bakery oven.'
     : !s.flags.bunGiven ? 'Talk to Oda and ask about her last bun.'
     : !s.flags.barnabyFed ? 'Give the warm bun to Barnaby. He has been guarding the well all evening.'
@@ -50,6 +54,11 @@ export function hint(s) {
 }
 export function talk(s, who) {
   s.selected = null;
+  if (s.ending) {
+    const goodbye = GOODNIGHTS[who];
+    if (goodbye) say(s, goodbye.speaker, goodbye.line, [{ id: `after-${who}`, text: goodbye.question }]);
+    return;
+  }
   if (who === 'oda') {
     say(s, 'ODA · THE BAKER', s.flags.bunGiven ? 'I saved the last bun for Barnaby. Did he pretend not to be pleased?' : 'No moon, no rising tide. No rising tide, no flour boat. Even bread needs the sky.',
       [{ id: 'bun', text: s.flags.bunGiven ? 'About that bun…' : 'May I take your last bun?' }, { id: 'oven', text: 'Could I borrow a flame?' }]);
@@ -69,6 +78,13 @@ export function talk(s, who) {
   }
 }
 export function choose(s, id) {
+  if (s.ending) {
+    const goodbye = GOODNIGHTS[id.slice(6)];
+    if (id.startsWith('after-') && goodbye && s.choices.some(choice => choice.id === id)) {
+      say(s, goodbye.speaker, goodbye.reply);
+    }
+    return;
+  }
   if (id === 'bun') {
     if (!s.flags.bunGiven) { s.flags.bunGiven = true; s.inventory.push('bun'); note(s, 'Oda’s last bun is for Barnaby.'); }
     say(s, 'ODA', 'For Barnaby. He always says he isn’t hungry when he is. Tell him I put extra currants in.');
@@ -82,10 +98,37 @@ export function interact(s, id) {
   const item = s.selected;
   if (id.startsWith('go-')) {
     s.scene = id.slice(3); s.selected = null; s.choices = [];
+    if (s.ending) {
+      say(s, 'NELL', {
+        square: 'The moon is back in the sky. The well has only our reflections to look after now.',
+        harbour: 'Moonlight on the water again. The sea has remembered how to breathe.',
+        tower: 'Midnight came and went. The clock is keeping ordinary, wonderful time.',
+      }[s.scene]);
+      return 'travel';
+    }
     say(s, 'NELL', { square: 'The well is keeping a piece of the sky.', harbour: s.flags.wrenLit ? 'A small flame. A whole harbour less alone.' : 'The sea is holding its breath.', tower: 'One minute to midnight. It has been one minute for hours.' }[s.scene]);
     return 'travel';
   }
-  if (s.ending) return;
+  if (s.ending) {
+    if (item) {
+      say(s, 'NELL', 'No more repairs tonight. I can put this away and say goodnight to the people who helped.');
+      return;
+    }
+    if (GOODNIGHTS[id]) { talk(s, id); return 'talk'; }
+    const lines = {
+      oven: 'Oda is baking for the morning boat. Tomorrow already smells of bread.',
+      well: 'Just water and a reflection. The real moon has a whole sky to wander in.',
+      crank: 'It turns easily now. Tomorrow it will lift water, not lost keys.',
+      lamp: s.flags.lampSquareLit ? 'My little flame is still here. The moon has company tonight.' : 'A quiet lamp beneath the moon. My next round can wait until tomorrow.',
+      lantern: 'Wren’s lantern is still burning. A small kindness, keeping its watch.',
+      boat: 'The Plover has a silver road home now. Wren is ready for the morning tide.',
+      nets: 'No moon tangled in these nets. Just tomorrow’s work, neatly mended.',
+      clock: 'Tick. Tomorrow. Tock. Tomorrow. No more waiting for a missing key.',
+      hatch: 'The moon is home beyond the hatch. Some doors are meant for letting things go.',
+    };
+    say(s, 'NELL', lines[id] || 'A quiet corner of a town that can dream again.');
+    return;
+  }
   if (item === 'taper' && id === 'oven') {
     replace(s, 'taper', 'flame'); earn(s, 'flameLit', 'Oda’s oven lit my taper. Wren needs a flame.');
     say(s, 'NELL', 'A little tomorrow, borrowed from tonight’s bread.'); return 'success';
@@ -129,3 +172,30 @@ export function interact(s, id) {
     say(s, 'NELL', lines[id] || 'A quiet corner of a very strange night.');
   }
 }
+
+const GOODNIGHTS = {
+  oda: {
+    speaker: 'ODA · THE BAKER',
+    line: 'You took my bun to Barnaby and brought back the moon. I call that a fair trade, Nell.',
+    question: 'And tomorrow’s bread?',
+    reply: 'The flour boat will come with the tide. I’ll bake two extra buns. You can sit with him this time.',
+  },
+  barnaby: {
+    speaker: 'BARNABY · WELL-KEEPER',
+    line: 'You brought supper before you asked for the sky. I’ll remember that longer than the moon.',
+    question: 'Will you go home now?',
+    reply: 'In a minute. Oda’s window is still lit. I ought to thank her for those extra currants.',
+  },
+  wren: {
+    speaker: 'WREN · NET-MENDER',
+    line: 'You lit my lantern; my net helped you lift the moon. Look — now the whole sea has a light.',
+    question: 'Does the sea remember?',
+    reply: 'Every knot remembers the hands that tied it. Tomorrow I’ll tell the Plover’s crew about yours.',
+  },
+  tamsin: {
+    speaker: 'TAMSIN · CLOCK-KEEPER',
+    line: 'You returned my key, then the moon. Listen: tomorrow has finally found its way into town.',
+    question: 'What will you do tomorrow?',
+    reply: 'Be late for breakfast. For once, this clock can look after itself. Come down with me, Nell.',
+  },
+};

@@ -34,7 +34,7 @@ export function createRenderer(canvas) {
         ctx.fillStyle = '#eff9ff'; ctx.beginPath(); ctx.arc(walker.x + 30, 450, 12, 0, Math.PI * 2); ctx.fill();
       }
       if (s.ending) {
-        const mx = s.scene === 'tower' ? 181 : 930, my = s.scene === 'tower' ? 245 : 118;
+        const mx = s.scene === 'tower' ? 181 : 930, my = s.scene === 'tower' ? 295 : 118;
         glow(ctx, mx, my, 170, '#e7f4ff', 0.7);
         ctx.fillStyle = '#f3f4da'; ctx.beginPath(); ctx.arc(mx, my, 40, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ced9d8';

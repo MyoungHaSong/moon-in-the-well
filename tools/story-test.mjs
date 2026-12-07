@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newStory, interact, choose, hint, ITEMS, rememberedKindness } from '../game/src/story.js';
+import { SCENES } from '../game/src/scenes.js';
 
 function use(s, item, target) { assert(s.inventory.includes(item), `missing ${item}`); s.selected = item; interact(s, target); }
 function click(s, id) { s.selected = null; interact(s, id); }
@@ -72,4 +73,61 @@ test('memory cues follow the actual speaker and earned kindness, including reloa
   assert.equal(rememberedKindness(restored), 'Remembers: you returned her key');
   hint(restored); assert.equal(rememberedKindness(restored), '');
   assert.equal(rememberedKindness(newStory()), '');
+});
+
+function finishNight() {
+  const s = newStory(); getKey(s); getFlame(s); getMoon(s);
+  click(s, 'go-tower'); use(s, 'key', 'clock'); use(s, 'moon', 'hatch');
+  assert.equal(s.ending, true);
+  return s;
+}
+function puzzleState(s) {
+  return structuredClone({ inventory: s.inventory, flags: s.flags, solved: s.solved, notes: s.notes, ending: s.ending });
+}
+test('every afterglow hotspot answers without changing the completed puzzle', () => {
+  const s = finishNight(), completed = puzzleState(s);
+  for (const [scene, data] of Object.entries(SCENES)) {
+    click(s, `go-${scene}`);
+    assert.doesNotMatch(s.line, /well is keeping|holding its breath|one minute for hours/);
+    for (const spot of data.spots.filter(spot => !spot.exit)) {
+      s.line = '';
+      click(s, spot.id);
+      assert(s.line.length > 30, `${spot.id} must still answer`);
+      assert.deepEqual(puzzleState(s), completed);
+      const choices = [...s.choices];
+      for (const choice of choices) {
+        const before = s.line;
+        choose(s, choice.id);
+        assert.notEqual(s.line, before, `${spot.id} must have a real reply`);
+        assert.equal(s.choices.length, 0);
+        assert.deepEqual(puzzleState(s), completed);
+      }
+    }
+  }
+});
+test('afterglow survives saved state, rejects stale rewards and preserves selected items', () => {
+  const s = JSON.parse(JSON.stringify(finishNight())), completed = puzzleState(s);
+  for (const person of ['oda', 'barnaby', 'wren', 'tamsin']) {
+    click(s, person);
+    assert.equal(s.choices[0].id, `after-${person}`);
+    if (person !== 'oda') assert.match(rememberedKindness(s), /^Remembers:/);
+    const before = s.line;
+    choose(s, 'bun');
+    assert.equal(s.line, before);
+    assert.deepEqual(puzzleState(s), completed);
+  }
+  for (const data of Object.values(SCENES)) {
+    for (const spot of data.spots.filter(spot => !spot.exit)) {
+      use(s, 'flame', spot.id);
+      assert.match(s.line, /No more repairs tonight/);
+      assert.deepEqual(puzzleState(s), completed);
+    }
+  }
+  hint(s);
+  assert.match(s.line, /moon is home/);
+  assert.doesNotMatch(s.line, /Use the moon/);
+  assert.deepEqual(puzzleState(s), completed);
+  const fresh = newStory(); click(fresh, 'oda');
+  assert.equal(fresh.choices[0].id, 'bun');
+  hint(fresh); assert.match(fresh.line, /wax taper/);
 });

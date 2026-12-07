@@ -43,6 +43,18 @@ try {
       for (const exit of document.querySelectorAll('.spot.exit')) {
         if (exit.getBoundingClientRect().bottom > dialogue.top) issues.push(`dialogue covers ${exit.id}`);
       }
+      const labels = [...document.querySelectorAll('.spot-label')];
+      for (let i = 0; i < labels.length; i++) {
+        const a = labels[i].getBoundingClientRect();
+        for (const other of labels.slice(i + 1)) {
+          const b = other.getBoundingClientRect();
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) issues.push(`labels overlap: ${labels[i].id}, ${other.id}`);
+        }
+      }
+      for (const el of document.querySelectorAll('#words, #speaker, #memory, #quest-text, .spot-label, .spot.exit, .item span, #choices button, #tools button, #controls')) {
+        if (el.hidden) continue;
+        if (parseFloat(getComputedStyle(el).fontSize) * 0.6 < 14) issues.push(`judge text too small: ${el.id || el.textContent}`);
+      }
       return issues;
     });
     assert.deepEqual(problems, []);
@@ -56,7 +68,7 @@ try {
     assert.equal(await page.locator('#action-line').textContent(), action);
   }
   async function shot(name) {
-    await page.mouse.move(1268, 790); await page.waitForTimeout(650);
+    await page.mouse.move(1268, 790); await page.waitForTimeout(1100);
     await layout();
     let bytes;
     for (let quality = 88; quality >= 40; quality -= 6) {
@@ -89,7 +101,7 @@ try {
   assert.equal((await state()).inventory.length, 2);
   // Walk into the clear foreground without dismissing the conversation.
   // This leaves the crank and both characters' silhouettes unobscured.
-  await page.mouse.click(990, 530);
+  await page.mouse.click(1080, 505);
   await shot('01-lamplight-square.jpg');
   await page.locator('[data-item="oil"]').click();
   await label('crank', 'Rusty crank', 'Use Lamp oil on Rusty crank');
@@ -134,9 +146,53 @@ try {
   await use('key', 'clock'); assert.equal((await state()).flags.clockWound, true);
   await label('clock', 'Ticking clock', 'Examine Ticking clock');
   await use('moon', 'hatch'); assert.equal((await state()).ending, true);
+  assert.equal(await page.locator('#ending').isVisible(), true);
+  await page.locator('#afterglow').click();
+  const puzzle = s => ({ inventory: s.inventory, flags: s.flags, solved: s.solved, notes: s.notes, ending: s.ending });
+  const completed = puzzle(await state());
+  const visits = [
+    ['square', ['oda', 'barnaby'], ['oven', 'well', 'crank', 'lamp'], /moon is back in the sky/],
+    ['harbour', ['wren'], ['lantern', 'nets', 'boat'], /sea has remembered/],
+    ['square', [], [], /moon is back in the sky/],
+    ['tower', ['tamsin'], ['clock', 'hatch'], /ordinary, wonderful time/],
+  ];
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height });
+    for (const [scene, people, objects, arrival] of visits) {
+      await click(`go-${scene}`);
+      assert.match((await state()).line, arrival);
+      for (const person of people) {
+        await click(person);
+        assert.equal((await state()).choices[0].id, `after-${person}`);
+        const greeting = (await state()).line;
+        await page.locator(`[data-choice="after-${person}"]`).focus();
+        await page.keyboard.press('Enter'); await layout();
+        assert.notEqual((await state()).line, greeting);
+        assert.deepEqual(puzzle(await state()), completed);
+      }
+      for (const object of objects) {
+        await click(object);
+        assert((await state()).line.length > 30);
+        assert.deepEqual(puzzle(await state()), completed);
+      }
+    }
+    await page.keyboard.press('h');
+    assert.match((await state()).line, /moon is home/);
+    await use('flame', 'hatch');
+    assert.match((await state()).line, /No more repairs tonight/);
+    assert.deepEqual(puzzle(await state()), completed);
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await click('tamsin');
+  assert.equal(await page.locator('#location h2').textContent(), 'The First Minute of Tomorrow');
+  assert.equal(await page.locator('#memory').textContent(), 'Remembers: you returned her key');
+  await page.mouse.click(450, 530);
   await shot('04-tomorrow-at-last.jpg');
-  await page.locator('#afterglow').click(); await click('go-square');
-  assert.equal((await state()).ending, true);
+  await page.reload(); await page.waitForFunction(() => window.nellStory?.ending);
+  assert.deepEqual(puzzle(await state()), completed);
+  assert.equal(await page.locator('#ending').isVisible(), false);
+  await click('tamsin'); assert.equal((await state()).choices[0].id, 'after-tamsin');
   await page.keyboard.press('j'); assert.equal(await page.locator('#notebook').isVisible(), true);
   await page.locator('#reset').click(); assert.equal((await state()).ending, true);
   await page.locator('#reset').click(); assert.equal((await state()).ending, false);
@@ -156,8 +212,8 @@ try {
   await page.setViewportSize({ width: 768, height: 480 });
   await layout();
   const choiceSize = await page.locator('#choices button').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize) * el.getBoundingClientRect().width / el.offsetWidth);
-  assert(choiceSize >= 11, 'dialogue choices must remain legible in the judge-size viewport');
+  assert(choiceSize >= 14, 'dialogue choices must remain legible in the judge-size viewport');
   for (const name of ['01-lamplight-square.jpg', '02-a-kindness-returned.jpg', '03-the-way-home.jpg', '04-tomorrow-at-last.jpg']) assert((await stat(resolve(out, name))).size <= 262144);
   assert.deepEqual(errors, []);
-  console.log('PASS: full mouse puzzle chain, NPC memory, blocked actions, no duplicate rewards, save/reload, ending, reset confirmation, keyboard, music, 960x600; zero console errors/warnings or external requests.');
+  console.log('PASS: full puzzle chain, all afterglow NPCs/props, immutable completed puzzle, NPC memory, blocked actions, no duplicate rewards, save/reload/reset, keyboard, music, 1280x800/960x600/768x480, essential judge text >=14px; zero console errors/warnings or external requests.');
 } finally { if (browser) await browser.close(); server.close(); }
