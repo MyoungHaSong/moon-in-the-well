@@ -39,6 +39,25 @@ try {
           if (r.top < box.top || r.left < box.left || r.bottom > box.bottom || r.right > box.right) issues.push(`${parent} clips ${child.id || child.textContent}`);
         }
       }
+      const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const bagParts = [...document.querySelectorAll('#bag-title, .item, #controls')];
+      for (let i = 0; i < bagParts.length; i++) {
+        for (const other of bagParts.slice(i + 1)) {
+          if (overlaps(bagParts[i].getBoundingClientRect(), other.getBoundingClientRect())) issues.push('inventory controls overlap');
+        }
+      }
+      for (const item of document.querySelectorAll('.item')) {
+        const svg = item.querySelector('svg'), name = item.querySelector('span');
+        const bounds = svg.getBBox();
+        const judgeScale = parseFloat(getComputedStyle(svg).width) / 64 * 0.6;
+        if (Math.max(bounds.width, bounds.height) * judgeScale < 20) issues.push(`inventory silhouette too small: ${name.textContent}`);
+        if (overlaps(svg.getBoundingClientRect(), name.getBoundingClientRect())) issues.push(`icon covers name: ${name.textContent}`);
+        const box = item.getBoundingClientRect();
+        for (const child of [svg, name, item.querySelector('kbd')]) {
+          const r = child.getBoundingClientRect();
+          if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom) issues.push(`item clips ${name.textContent}`);
+        }
+      }
       const dialogue = document.getElementById('dialogue').getBoundingClientRect();
       for (const exit of document.querySelectorAll('.spot.exit')) {
         if (exit.getBoundingClientRect().bottom > dialogue.top) issues.push(`dialogue covers ${exit.id}`);
@@ -213,6 +232,19 @@ try {
   await layout();
   const choiceSize = await page.locator('#choices button').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize) * el.getBoundingClientRect().width / el.offsetWidth);
   assert(choiceSize >= 14, 'dialogue choices must remain legible in the judge-size viewport');
+  // Visit Wren before feeding Barnaby: the legitimate fullest inventory has four objects.
+  await page.locator('[data-choice="bun"]').click();
+  await click('go-harbour'); await use('flame', 'lantern'); await click('wren');
+  assert.deepEqual((await state()).inventory, ['oil', 'flame', 'bun', 'net']);
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height }); await layout();
+    for (const [index, id] of (await state()).inventory.entries()) {
+      await page.keyboard.press(String(index + 1));
+      assert.equal((await state()).selected, id);
+      assert.equal(await page.locator(`[data-item="${id}"]`).getAttribute('aria-pressed'), 'true');
+      await layout(); await page.keyboard.press('Escape');
+    }
+  }
   for (const name of ['01-lamplight-square.jpg', '02-a-kindness-returned.jpg', '03-the-way-home.jpg', '04-tomorrow-at-last.jpg']) assert((await stat(resolve(out, name))).size <= 262144);
   assert.deepEqual(errors, []);
   console.log('PASS: full puzzle chain, all afterglow NPCs/props, immutable completed puzzle, NPC memory, blocked actions, no duplicate rewards, save/reload/reset, keyboard, music, 1280x800/960x600/768x480, essential judge text >=14px; zero console errors/warnings or external requests.');
