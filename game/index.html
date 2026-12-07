@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nell & the Moon in the Well</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="Nell and the Moon in the Well, a point and click story">
+  <canvas id="painting" width="1280" height="800" aria-label="A painted moonless town. Use the labelled objects to explore."></canvas>
+  <header id="masthead"><div><p class="eyebrow">A LITTLE NIGHT ADVENTURE</p><h1>Nell <em>&</em> the Moon in the Well</h1></div><div id="tools"><button id="sound" title="M · Toggle music">Music off</button><button id="journal" title="J · Open notebook">Notebook</button><button id="hint" title="H · A gentle hint">A nudge</button></div></header>
+  <section id="location"><h2></h2><p></p></section>
+  <div id="hotspots" aria-label="Objects in this scene"></div>
+  <div id="action-line" aria-live="off">Click a person to talk · Select an item, then its destination</div>
+  <section id="dialogue" aria-live="polite"><div id="speaker">NELL</div><p id="words"></p><div id="choices"></div></section>
+  <footer id="bag"><div id="bag-title"><span>IN NELL’S POCKETS</span><small id="selection">Select an object to use it</small></div><div id="inventory" aria-label="Inventory"></div><div id="controls">Click to explore<br>1–7 · select item<br>Esc · put it away</div></footer>
+  <section id="notebook" class="modal" hidden aria-label="Nell’s notebook"><div class="paper"><p class="eyebrow">NOTES FROM A VERY STRANGE NIGHT</p><h2>Nell’s notebook</h2><p id="goal"></p><ol id="notes"></ol><p class="instructions">Click a labelled object to examine it. Talk to the townsfolk; choose a reply below their words. Select an object from your pockets, then click where to use it. Nothing can be lost by trying.</p><div class="row"><button id="close-book">Back to the night</button><button id="reset">Start a new night</button></div><p id="save-status"></p></div></section>
+  <section id="ending" class="modal" hidden aria-label="The end"><div class="paper ending-card"><p class="eyebrow">THE MOON IS HOME</p><h2>Tomorrow, at last.</h2><p>The tide found the harbour.<br>The flour boat found the shore.<br>And Oda set another bun aside.</p><blockquote>“Not every light belongs to us.<br>Some we only look after for a while.”</blockquote><p class="signature">— Nell Wick, lamplighter</p><div class="row"><button id="afterglow">Stay a little longer</button><button id="again">Another night</button></div><p class="credits">An original story, painted in light and little lines.<br>Thank you for looking after Hollowmere.</p></div></section>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+import { newStory, ITEMS, interact, choose, hint, objective, say } from './story.js';
+import { SCENES } from './scenes.js';
+import { createRenderer } from './scene-renderer.js';
+import { itemIcon } from './item-icons.js';
+import { createSound } from './sound.js';
+
+const $ = id => document.getElementById(id);
+const saveKey = 'nell-moon-well-v1';
+const sound = createSound();
+let story = newStory(), saveAvailable = true, renderedScene = '', resetArmed = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(saveKey));
+  if (saved && SCENES[saved.scene] && Array.isArray(saved.inventory) && saved.inventory.every(i => ITEMS[i]) && Array.isArray(saved.notes) && saved.flags && typeof saved.line === 'string') {
+    story = { ...newStory(), ...saved, selected: null, choices: [] };
+  }
+} catch { saveAvailable = false; }
+const renderer = createRenderer($('painting'));
+function resize() { $('stage').style.transform = `scale(${Math.min(innerWidth / 1280, innerHeight / 800)})`; }
+addEventListener('resize', resize); resize();
+function persist() { try { localStorage.setItem(saveKey, JSON.stringify(story)); } catch { saveAvailable = false; } }
+function describe(spot) {
+  return story.selected && !spot.exit ? `Use ${ITEMS[story.selected].name} on ${spot.label}` : `${spot.verb} ${spot.label}`;
+}
+function perform(id, x = 420) {
+  const kind = interact(story, id);
+  renderer.walk(x); sound.respond(kind); refresh();
+  if (kind === 'ending') $('ending').hidden = false;
+}
+function renderHotspots() {
+  const data = SCENES[story.scene]; $('hotspots').replaceChildren();
+  for (const spot of data.spots) {
+    const button = document.createElement('button');
+    button.className = `spot${spot.exit ? ' exit' : ''}`;
+    button.id = `spot-${spot.id}`; button.setAttribute('aria-label', `${spot.verb} ${spot.label}`);
+    Object.assign(button.style, { left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px` });
+    if (spot.exit) button.textContent = spot.label;
+    button.addEventListener('click', () => perform(spot.id, spot.x - 60));
+    button.addEventListener('pointerenter', () => { $('action-line').textContent = describe(spot); });
+    button.addEventListener('focus', () => { $('action-line').textContent = describe(spot); });
+    $('hotspots').append(button);
+    if (!spot.exit) {
+      const label = document.createElement('span'); label.className = 'spot-label'; label.textContent = spot.label;
+      label.style.left = `${spot.lx}px`; label.style.top = `${spot.ly}px`; label.setAttribute('aria-hidden', 'true');
+      $('hotspots').append(label);
+    }
+  }
+  renderedScene = story.scene;
+}
+function select(id) {
+  story.selected = story.selected === id ? null : id;
+  story.choices = [];
+  if (story.selected) say(story, 'NELL', ITEMS[id].clue);
+  refresh();
+}
+function refresh() {
+  if (renderedScene !== story.scene) renderHotspots();
+  const data = SCENES[story.scene];
+  $('location').querySelector('h2').textContent = data.title;
+  $('location').querySelector('p').textContent = data.subtitle;
+  $('speaker').textContent = story.speaker; $('words').textContent = story.line;
+  $('stage').classList.toggle('using', Boolean(story.selected));
+  $('stage').classList.toggle('finished', story.ending);
+  $('selection').textContent = story.selected ? `${ITEMS[story.selected].name} → choose a destination` : 'Select an object to use it';
+  $('action-line').textContent = story.selected ? `Use ${ITEMS[story.selected].name} on…` : objective(story);
+  $('choices').replaceChildren();
+  for (const option of story.choices) {
+    const button = document.createElement('button'); button.textContent = option.text;
+    button.dataset.choice = option.id;
+    button.addEventListener('click', () => { choose(story, option.id); sound.respond('talk'); refresh(); });
+    $('choices').append(button);
+  }
+  $('inventory').replaceChildren();
+  story.inventory.forEach((id, index) => {
+    const button = document.createElement('button'); button.className = `item${id === story.selected ? ' selected' : ''}`;
+    button.dataset.item = id; button.setAttribute('aria-label', `Select ${ITEMS[id].name}`); button.setAttribute('aria-pressed', String(id === story.selected));
+    button.innerHTML = `${itemIcon(ITEMS[id].icon)}<span>${ITEMS[id].name}</span><kbd>${index + 1}</kbd>`;
+    button.addEventListener('click', () => select(id)); $('inventory').append(button);
+  });
+  $('goal').textContent = objective(story); $('notes').replaceChildren();
+  for (const note of story.notes) { const li = document.createElement('li'); li.textContent = note; $('notes').append(li); }
+  persist(); $('save-status').textContent = saveAvailable ? 'Your place in the story is saved on this device.' : 'Saving is unavailable here. This night still plays to the end.';
+}
+function book(open) { $('notebook').hidden = !open; if (open) { resetArmed = false; $('reset').textContent = 'Start a new night'; $('close-book').focus(); } }
+function restart() {
+  story = newStory(); renderedScene = ''; resetArmed = false;
+  $('ending').hidden = true; $('notebook').hidden = true; refresh();
+}
+$('hint').addEventListener('click', () => { hint(story); refresh(); });
+$('journal').addEventListener('click', () => book($('notebook').hidden));
+$('close-book').addEventListener('click', () => book(false));
+$('reset').addEventListener('click', () => { if (resetArmed) restart(); else { resetArmed = true; $('reset').textContent = 'Confirm: start again'; } });
+$('afterglow').addEventListener('click', () => { $('ending').hidden = true; refresh(); });
+$('again').addEventListener('click', restart);
+$('sound').addEventListener('click', async () => {
+  try { $('sound').textContent = await sound.toggle() ? 'Music on' : 'Music off'; }
+  catch { $('sound').textContent = 'Audio unavailable'; }
+});
+$('painting').addEventListener('click', event => {
+  const bounds = $('painting').getBoundingClientRect(); renderer.walk((event.clientX - bounds.left) * 1280 / bounds.width);
+});
+addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === 'Escape') { story.selected = null; book(false); $('ending').hidden = true; refresh(); }
+  if (!event.repeat && event.key.toLowerCase() === 'j') book($('notebook').hidden);
+  if (!$('notebook').hidden || !$('ending').hidden) return;
+  if (event.key.toLowerCase() === 'h') { hint(story); refresh(); }
+  if (event.key.toLowerCase() === 'm' && !event.repeat) $('sound').click();
+  if (/^[1-7]$/.test(event.key)) { const id = story.inventory[Number(event.key) - 1]; if (id) select(id); }
+});
+refresh();
+function frame(ms) { renderer.draw(story, ms); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+// Read-only snapshots let the playtest verify real UI actions without creating a second game mode.
+Object.defineProperty(window, 'nellStory', { get: () => JSON.parse(JSON.stringify(story)) });
