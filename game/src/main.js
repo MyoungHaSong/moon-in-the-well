@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const saveKey = 'nell-moon-well-v1';
 const sound = createSound();
 let story = newStory(), saveAvailable = true, renderedScene = '', resetArmed = false;
+let activeModal = null, returnFocus = null;
 try {
   const saved = JSON.parse(localStorage.getItem(saveKey));
   if (saved && SCENES[saved.scene] && Array.isArray(saved.inventory) && saved.inventory.every(i => ITEMS[i]) && Array.isArray(saved.notes) && saved.flags && typeof saved.line === 'string') {
@@ -31,7 +32,7 @@ function updateActionLine(spot) {
 function perform(id, x = 420) {
   const kind = interact(story, id);
   renderer.walk(x); sound.respond(kind); refresh();
-  if (kind === 'ending') $('ending').hidden = false;
+  if (kind === 'ending') showModal('ending');
 }
 function renderHotspots() {
   const data = SCENES[story.scene]; $('hotspots').replaceChildren();
@@ -96,16 +97,32 @@ function refresh() {
   for (const note of story.notes) { const li = document.createElement('li'); li.textContent = note; $('notes').append(li); }
   persist(); $('save-status').textContent = saveAvailable ? 'Your place in the story is saved on this device.' : 'Saving is unavailable here. This night still plays to the end.';
 }
-function book(open) { $('notebook').hidden = !open; if (open) { resetArmed = false; $('reset').textContent = 'Start a new night'; $('close-book').focus(); } }
+function showModal(id) {
+  if (id && !activeModal) returnFocus = document.activeElement;
+  const wasOpen = Boolean(activeModal);
+  activeModal = id ? $(id) : null;
+  for (const modal of [$('notebook'), $('ending')]) modal.hidden = modal !== activeModal;
+  for (const child of $('stage').children) child.inert = Boolean(activeModal && child !== activeModal);
+  if (activeModal) activeModal.querySelector('button').focus();
+  else if (wasOpen) {
+    const target = returnFocus?.isConnected && returnFocus.matches('button') ? returnFocus : $('journal');
+    target.focus(); returnFocus = null;
+    updateActionLine();
+  }
+}
+function book(open) {
+  if (open) { resetArmed = false; $('reset').textContent = 'Start a new night'; }
+  showModal(open ? 'notebook' : null);
+}
 function restart() {
   story = newStory(); renderedScene = ''; resetArmed = false;
-  $('ending').hidden = true; $('notebook').hidden = true; refresh();
+  refresh(); showModal(null);
 }
 $('hint').addEventListener('click', () => { hint(story); refresh(); });
 $('journal').addEventListener('click', () => book($('notebook').hidden));
 $('close-book').addEventListener('click', () => book(false));
 $('reset').addEventListener('click', () => { if (resetArmed) restart(); else { resetArmed = true; $('reset').textContent = 'Confirm: start again'; } });
-$('afterglow').addEventListener('click', () => { $('ending').hidden = true; refresh(); });
+$('afterglow').addEventListener('click', () => { refresh(); showModal(null); });
 $('again').addEventListener('click', restart);
 $('sound').addEventListener('click', async () => {
   try { $('sound').textContent = await sound.toggle() ? 'Music on' : 'Music off'; }
@@ -116,9 +133,18 @@ $('painting').addEventListener('click', event => {
 });
 addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === 'Escape') { story.selected = null; book(false); $('ending').hidden = true; refresh(); }
-  if (!event.repeat && event.key.toLowerCase() === 'j') book($('notebook').hidden);
-  if (!$('notebook').hidden || !$('ending').hidden) return;
+  if (event.key === 'Escape') { story.selected = null; refresh(); showModal(null); return; }
+  if (activeModal) {
+    if (event.key === 'Tab') {
+      const buttons = [...activeModal.querySelectorAll('button')];
+      const first = buttons[0], last = buttons.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    if (!event.repeat && event.key.toLowerCase() === 'j' && activeModal === $('notebook')) book(false);
+    return;
+  }
+  if (!event.repeat && event.key.toLowerCase() === 'j') { book(true); return; }
   if (event.key.toLowerCase() === 'h') { hint(story); refresh(); }
   if (event.key.toLowerCase() === 'm' && !event.repeat) $('sound').click();
   if (/^[1-7]$/.test(event.key)) { const id = story.inventory[Number(event.key) - 1]; if (id) select(id); }

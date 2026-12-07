@@ -106,6 +106,33 @@ try {
     console.log(`${name}: ${bytes.length} bytes`);
   }
   assert.deepEqual((await state()).inventory, ['taper', 'oil']);
+  // A notebook must not let keyboard focus operate the covered scene.
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('#spot-well').focus();
+    const beforeBook = await state();
+    await page.keyboard.press('j');
+    assert.equal(await page.locator('#close-book').evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator('#reset').evaluate(el => el === document.activeElement), true, 'backward tab stays inside the notebook');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#close-book').evaluate(el => el === document.activeElement), true);
+    await page.locator('#spot-crank').focus();
+    assert.equal(await page.locator('#close-book').evaluate(el => el === document.activeElement), true, 'covered hotspots cannot steal modal focus');
+    await page.keyboard.press('1');
+    await page.keyboard.press('h');
+    assert.deepEqual(await state(), beforeBook, 'modal shortcuts cannot alter the covered story');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#spot-well').evaluate(el => el === document.activeElement), true, 'closing returns focus to the invoking hotspot');
+    await page.keyboard.press('Enter');
+    assert.match((await state()).line, /moon/i);
+    await page.keyboard.press('j');
+    await page.keyboard.press('j');
+    assert.equal(await page.locator('#spot-well').evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('j');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#spot-well').evaluate(el => el === document.activeElement), true);
+  }
   // Walking must not leave an old hotspot advertised under an empty cursor.
   for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
     await page.setViewportSize({ width, height });
@@ -195,7 +222,23 @@ try {
   await label('clock', 'Ticking clock', 'Examine Ticking clock');
   await use('moon', 'hatch'); assert.equal((await state()).ending, true);
   assert.equal(await page.locator('#ending').isVisible(), true);
-  await page.locator('#afterglow').click();
+  const endingState = await state();
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(await page.locator('#afterglow').evaluate(el => el === document.activeElement), true, 'the ending takes focus from the hatch');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator('#again').evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#afterglow').evaluate(el => el === document.activeElement), true);
+    await page.locator('#spot-hatch').focus();
+    assert.equal(await page.locator('#afterglow').evaluate(el => el === document.activeElement), true);
+    for (const key of ['1', 'h', 'j']) await page.keyboard.press(key);
+    assert.equal(await page.locator('#notebook').isVisible(), false, 'the notebook cannot cover the ending');
+    assert.deepEqual(await state(), endingState);
+  }
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#ending').isVisible(), false);
+  assert.equal(await page.locator('#spot-hatch').evaluate(el => el === document.activeElement), true);
   const puzzle = s => ({ inventory: s.inventory, flags: s.flags, solved: s.solved, notes: s.notes, ending: s.ending });
   const completed = puzzle(await state());
   const visits = [
