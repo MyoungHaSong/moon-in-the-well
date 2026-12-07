@@ -29,6 +29,14 @@ try {
   await page.goto(origin); await page.waitForFunction(() => Boolean(window.nellStory));
   await mkdir(out, { recursive: true });
   const state = () => page.evaluate(() => window.nellStory);
+  const lightAt = (x, y) => page.evaluate(([x, y]) => {
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = 1;
+    const ctx = sample.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(document.getElementById('painting'), x, y, 1, 1, 0, 0, 1, 1);
+    const pixel = ctx.getImageData(0, 0, 1, 1).data;
+    return pixel[0] + pixel[1] + pixel[2];
+  }, [x, y]);
   async function layout() {
     const problems = await page.evaluate(() => {
       const issues = [];
@@ -122,6 +130,7 @@ try {
   // This leaves the crank and both characters' silhouettes unobscured.
   await page.mouse.click(1080, 505);
   await shot('01-lamplight-square.jpg');
+  const emptySkyLight = await lightAt(930, 118);
   await page.locator('[data-item="oil"]').click();
   await label('crank', 'Rusty crank', 'Use Lamp oil on Rusty crank');
   await page.locator('#spot-crank').focus();
@@ -144,21 +153,13 @@ try {
   await click('wren'); assert.match((await state()).line, /who to thank/);
   await click('go-square');
   await label('crank', 'Freed crank', 'Turn Freed crank');
-  const wellLight = () => page.evaluate(() => {
-    const sample = document.createElement('canvas');
-    sample.width = sample.height = 1;
-    const ctx = sample.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(document.getElementById('painting'), 640, 470, 1, 1, 0, 0, 1, 1);
-    const pixel = ctx.getImageData(0, 0, 1, 1).data;
-    return pixel[0] + pixel[1] + pixel[2];
-  });
   await page.waitForTimeout(100);
-  const trappedLight = await wellLight();
+  const trappedLight = await lightAt(640, 470);
   await use('net', 'well');
   assert.equal((await state()).flags.moonCaught, true);
   await label('well', 'Quiet well', 'Look into Quiet well');
   await page.waitForTimeout(100);
-  assert((await wellLight()) < trappedLight * 0.55, 'the well must dim when the moon is lifted out');
+  assert((await lightAt(640, 470)) < trappedLight * 0.55, 'the well must dim when the moon is lifted out');
   await click('go-tower'); await use('moon', 'hatch'); assert.equal((await state()).ending, false);
   await page.keyboard.press('Escape'); await click('tamsin'); await page.locator('[data-choice="midnight"]').click();
   await shot('03-the-way-home.jpg');
@@ -207,10 +208,19 @@ try {
   assert.equal(await page.locator('#location h2').textContent(), 'The First Minute of Tomorrow');
   assert.equal(await page.locator('#memory').textContent(), 'Remembers: you returned her key');
   await page.mouse.click(450, 530);
+  await click('go-square'); await click('barnaby');
+  assert.match(await page.locator('#location p').textContent(), /moon in the sky/);
+  assert.equal(await page.locator('#memory').textContent(), 'Remembers: you brought supper');
+  await label('well', 'Quiet well', 'Look into Quiet well');
+  await page.mouse.click(1080, 505);
   await shot('04-tomorrow-at-last.jpg');
+  assert((await lightAt(930, 118)) > emptySkyLight + 300, 'the rescued moon must be visible above the square');
+  assert((await lightAt(640, 470)) < trappedLight * 0.55, 'the ending must leave the well dark');
+  assert.deepEqual(puzzle(await state()), completed);
   await page.reload(); await page.waitForFunction(() => window.nellStory?.ending);
   assert.deepEqual(puzzle(await state()), completed);
   assert.equal(await page.locator('#ending').isVisible(), false);
+  await click('go-tower');
   await click('tamsin'); assert.equal((await state()).choices[0].id, 'after-tamsin');
   await page.keyboard.press('j'); assert.equal(await page.locator('#notebook').isVisible(), true);
   await page.locator('#reset').click(); assert.equal((await state()).ending, true);
