@@ -106,6 +106,34 @@ try {
     console.log(`${name}: ${bytes.length} bytes`);
   }
   assert.deepEqual((await state()).inventory, ['taper', 'oil']);
+  // Walking must not leave an old hotspot advertised under an empty cursor.
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height });
+    await label('well', 'Moonlit well', 'Look into Moonlit well');
+    await page.mouse.click(1080 * width / 1280, 505 * height / 800);
+    assert.equal(await page.locator('#action-line').textContent(), 'Click a label to explore', 'leaving a hotspot clears its action while Nell walks');
+    await page.keyboard.press('2');
+    await label('crank', 'Rusty crank', 'Use Lamp oil on Rusty crank');
+    await page.mouse.move(1080 * width / 1280, 505 * height / 800);
+    assert.equal(await page.locator('#action-line').textContent(), 'Use Lamp oil on…', 'leaving a hotspot keeps only the selected item prompt');
+    await page.locator('#spot-crank').hover();
+    await page.keyboard.press('Tab');
+    await page.locator('#spot-well').focus();
+    await page.keyboard.press('h');
+    assert.equal(await page.locator('#action-line').textContent(), 'Use Lamp oil on Moonlit well', 'keyboard focus wins over an idle pointer after refresh');
+    await page.keyboard.press('Enter');
+    assert.equal((await state()).selected, 'oil', 'an unsuitable use responds without consuming the item');
+    await click('go-harbour');
+    assert.equal((await state()).scene, 'harbour', 'travel answers without waiting for walking');
+    assert.equal((await state()).selected, null);
+    await page.keyboard.press('2');
+    await label('lantern', 'Wren’s lantern', 'Use Lamp oil on Wren’s lantern');
+    await page.mouse.move(1080 * width / 1280, 530 * height / 800);
+    assert.equal(await page.locator('#action-line').textContent(), 'Use Lamp oil on…');
+    await page.keyboard.press('Escape');
+    await click('go-square');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   assert.equal(await page.locator('#memory').isVisible(), false);
   const firstGoal = await page.locator('#quest-text').textContent();
   await label('crank', 'Rusty crank', 'Turn Rusty crank');

@@ -22,6 +22,12 @@ function describe(spot) {
   const label = hotspotLabel(spot, story);
   return story.selected && !spot.exit ? `Use ${ITEMS[story.selected].name} on ${label}` : `${spot.verb} ${label}`;
 }
+function updateActionLine(spot) {
+  const active = $('hotspots').querySelector('.spot:focus-visible') || $('hotspots').querySelector('.spot:hover');
+  spot ||= SCENES[story.scene].spots.find(candidate => active?.id === `spot-${candidate.id}`);
+  $('action-line').textContent = spot ? describe(spot)
+    : story.selected ? `Use ${ITEMS[story.selected].name} on…` : 'Click a label to explore';
+}
 function perform(id, x = 420) {
   const kind = interact(story, id);
   renderer.walk(x); sound.respond(kind); refresh();
@@ -36,8 +42,10 @@ function renderHotspots() {
     Object.assign(button.style, { left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px` });
     if (spot.exit) button.textContent = spot.label;
     button.addEventListener('click', () => perform(spot.id, spot.x - 60));
-    button.addEventListener('pointerenter', () => { $('action-line').textContent = describe(spot); });
-    button.addEventListener('focus', () => { $('action-line').textContent = describe(spot); });
+    button.addEventListener('pointerenter', () => updateActionLine(spot));
+    button.addEventListener('pointerleave', () => updateActionLine());
+    button.addEventListener('focus', () => updateActionLine(spot));
+    button.addEventListener('blur', () => updateActionLine());
     $('hotspots').append(button);
     if (!spot.exit) {
       const label = document.createElement('span'); label.className = 'spot-label'; label.id = `label-${spot.id}`;
@@ -69,9 +77,7 @@ function refresh() {
   $('stage').classList.toggle('using', Boolean(story.selected));
   $('stage').classList.toggle('finished', story.ending);
   $('selection').textContent = story.selected ? `${ITEMS[story.selected].name} → choose a destination` : 'Select an object to use it';
-  $('action-line').textContent = story.selected ? `Use ${ITEMS[story.selected].name} on…` : 'Click a label to explore';
-  const active = $('hotspots').querySelector('.spot:hover') || $('hotspots').querySelector('.spot:focus');
-  if (active) $('action-line').textContent = describe(data.spots.find(spot => active.id === `spot-${spot.id}`));
+  updateActionLine();
   $('choices').replaceChildren();
   for (const option of story.choices) {
     const button = document.createElement('button'); button.textContent = option.text;
