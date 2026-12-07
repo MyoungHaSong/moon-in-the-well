@@ -28,8 +28,9 @@ function earn(s, flag, text) { if (!s.flags[flag]) { s.flags[flag] = true; s.sol
 function replace(s, old, item) { s.inventory = s.inventory.filter(i => i !== old); if (item && !s.inventory.includes(item)) s.inventory.push(item); s.selected = null; }
 export function objective(s) {
   if (s.ending) return 'Every light has someone behind it.';
-  if (s.flags.moonCaught) return s.flags.clockWound ? 'Return the moon through the roof hatch.' : 'Wind the tower clock with its key.';
-  if (s.flags.netGiven) return 'Catch the moon gently with Wren’s net.';
+  if (s.flags.moonCaught && s.flags.clockWound) return 'Return the moon through the roof hatch.';
+  if (s.flags.moonCaught && s.flags.keyFound) return 'Wind the tower clock with its key.';
+  if (s.flags.netGiven && !s.flags.moonCaught) return 'Catch the moon gently with Wren’s net.';
   if (!s.flags.flameLit) return 'Find a flame that can brave the harbour wind.';
   if (!s.flags.barnabyFed) return 'A warm supper might soften the well-keeper.';
   if (!s.flags.keyFound) return 'Free the rusty crank. Something lies in the bucket.';

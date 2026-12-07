@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newStory, interact, choose, hint, ITEMS, rememberedKindness } from '../game/src/story.js';
+import { newStory, interact, choose, hint, objective, ITEMS, rememberedKindness } from '../game/src/story.js';
 import { SCENES } from '../game/src/scenes.js';
 
 function use(s, item, target) { assert(s.inventory.includes(item), `missing ${item}`); s.selected = item; interact(s, target); }
@@ -19,6 +19,21 @@ test('the clock can be wound before rescuing the moon', () => {
   const s = newStory(); getKey(s); click(s, 'go-tower'); use(s, 'key', 'clock');
   click(s, 'go-square'); getFlame(s); getMoon(s); click(s, 'go-tower'); use(s, 'moon', 'hatch');
   assert.equal(s.ending, true);
+});
+test('the persistent goal follows missing prerequisites when the moon is rescued first', () => {
+  const s = newStory(); getFlame(s); getMoon(s);
+  assert(!s.inventory.includes('key'));
+  assert.match(objective(s), /supper/);
+  click(s, 'oda'); choose(s, 'bun'); use(s, 'bun', 'barnaby');
+  assert.match(objective(s), /crank/);
+  const restored = JSON.parse(JSON.stringify(s));
+  assert.equal(objective(restored), objective(s));
+  use(restored, 'oil', 'crank'); click(restored, 'crank');
+  assert.match(objective(restored), /Wind the tower clock/);
+  click(restored, 'go-tower'); use(restored, 'key', 'clock');
+  assert.match(objective(restored), /Return the moon/);
+  use(restored, 'moon', 'hatch');
+  assert.equal(restored.ending, true);
 });
 test('wrong item combinations never consume an inventory object', () => {
   const targets = ['oda', 'well', 'crank', 'barnaby', 'lantern', 'nets', 'clock', 'hatch'];

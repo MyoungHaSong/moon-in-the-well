@@ -255,6 +255,24 @@ try {
       await layout(); await page.keyboard.press('Escape');
     }
   }
+  // The moon can be rescued before the key: the goal must not request an absent item.
+  await click('go-square'); await use('net', 'well');
+  assert.equal((await state()).inventory.includes('key'), false);
+  for (const [width, height] of [[1280, 800], [960, 600], [768, 480]]) {
+    await page.setViewportSize({ width, height }); await layout();
+    assert.match(await page.locator('#quest-text').textContent(), /supper/);
+    await label('well', 'Quiet well', 'Look into Quiet well');
+    assert.match(await page.locator('#quest-text').textContent(), /supper/);
+  }
+  await page.reload(); await page.waitForFunction(() => window.nellStory?.flags.moonCaught);
+  assert.match(await page.locator('#quest-text').textContent(), /supper/);
+  await use('bun', 'barnaby');
+  assert.match(await page.locator('#quest-text').textContent(), /crank/);
+  await use('oil', 'crank'); await click('crank');
+  assert.match(await page.locator('#quest-text').textContent(), /Wind the tower clock/);
+  await click('go-tower'); await use('key', 'clock');
+  assert.match(await page.locator('#quest-text').textContent(), /Return the moon/);
+  await use('moon', 'hatch'); assert.equal((await state()).ending, true);
   for (const name of ['01-lamplight-square.jpg', '02-a-kindness-returned.jpg', '03-the-way-home.jpg', '04-tomorrow-at-last.jpg']) assert((await stat(resolve(out, name))).size <= 262144);
   assert.deepEqual(errors, []);
   console.log('PASS: full puzzle chain, all afterglow NPCs/props, immutable completed puzzle, NPC memory, blocked actions, no duplicate rewards, save/reload/reset, keyboard, music, 1280x800/960x600/768x480, essential judge text >=14px; zero console errors/warnings or external requests.');
