@@ -51,6 +51,9 @@ try {
   await use('flame', 'lamp');
   await click('barnaby'); assert.match((await state()).line, /You brought my supper.*I remember/);
   assert.equal((await state()).inventory.length, 2);
+  // Walk into the clear foreground without dismissing the conversation.
+  // This leaves the crank and both characters' silhouettes unobscured.
+  await page.mouse.click(990, 530);
   await shot('01-lamplight-square.jpg');
   await use('oil', 'crank'); await click('crank'); assert.equal((await state()).flags.keyFound, true);
   await click('crank'); assert.equal((await state()).inventory.filter(i => i === 'key').length, 1);
